@@ -35,4 +35,21 @@ export default wrap(async(b,req,res)=>{
  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)fail("Lokasi tidak valid");
  if(!Number(st.lat)&&!Number(st.lng))fail("Titik lokasi sekolah belum diatur admin.",409);
  const ket=dist(lat,lng,Number(st.lat),Number(st.lng))<=BATAS?"Dalam Sekolah":"Luar Sekolah";
- aw
+ await siapkanKolom();
+ if(!vecOk(vec))fail("Data wajah tidak valid. Pastikan wajah terang dan jelas.");
+
+ // Transaksi + kunci: klik ganda tidak menghasilkan absen ganda
+ const note=await db().begin(async tx=>{
+  await tx`SELECT pg_advisory_xact_lock(hashtext(${s.nis}))`;
+  const dup=await tx`SELECT 1 FROM att WHERE nis=${s.nis} AND org=${org} AND (to_timestamp(ts/1000.0) AT TIME ZONE 'Asia/Jakarta')::date=(now() AT TIME ZONE 'Asia/Jakarta')::date LIMIT 1`;
+  if(dup.length)fail("Anda sudah absen "+org+" hari ini.",409);
+  // Baca ulang wajah acuan di dalam kunci
+  const[{face}]=await tx`SELECT face FROM students WHERE nis=${s.nis}`;
+  let note="";
+  if(!face){await tx`UPDATE students SET face=${db().json(vec)} WHERE nis=${s.nis}`;note=" Wajah Anda terdaftar sebagai acuan."}
+  else{const c=corr(vec,face);if(c<.55)fail(`Wajah tidak cocok (${Math.round(c*100)}%). Absen ditolak.`,403)}
+  await tx`INSERT INTO att(nis,nama,kelas,org,ts,ket) VALUES(${s.nis},${s.nama},${s.kelas},${org},${Date.now()},${ket})`;
+  return note;
+ });
+ res.json({msg:`Absen ${org} berhasil (${ket}).`+note});
+});
