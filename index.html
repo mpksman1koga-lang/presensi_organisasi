@@ -149,7 +149,7 @@ const T=h=>$("#tab").innerHTML=h;
 function tbl(h,rows){return`<div class="tw"><table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${h.length}" style="color:var(--mu)">Belum ada data</td></tr>`}</table></div>`}
 function dash(){const t=today(),n=p=>inR(p,t).length,td=inR("harian",t);
  T(`<div class="g4">${[["Jumlah Siswa",DB.students.length],["Absen Hari Ini",n("harian")],["Minggu Ini",n("mingguan")],["Bulan Ini",n("bulanan")],["Semester Ini",n("semester")]].map(x=>`<div class="st">${x[0]}<b>${x[1]}</b></div>`).join("")}</div>
- <div class="c" style="margin-top:14px"><h3>Aktivitas Hari Ini</h3>${tbl(["Jam","NIS","Nama","Kelas","Ekskul"],td.slice().reverse().map(a=>[fmt(a.ts).slice(11),a.nis,a.nama,a.kelas,a.org]))}</div>`)}
+ <div class="c" style="margin-top:14px"><h3>Aktivitas Hari Ini</h3>${tbl(["Jam","NIS","Nama","Kelas","Ekskul","Keterangan"],td.slice().reverse().map(a=>[fmt(a.ts).slice(11),a.nis,a.nama,a.kelas,a.org,a.ket||"-"]))}</div>`)}
 function siswa(){T(`<div class="c"><div class="r"><label style="margin:0">Upload Excel (kolom: NIS, NISN, Nama, Kelas)</label><input type="file" accept=".xlsx,.xls,.csv" onchange="upl(this)"></div>
  <div class="r"><input id="a1" placeholder="NIS"><input id="a2" placeholder="NISN"><input id="a3" placeholder="Nama"><input id="a4" placeholder="Kelas" size="8"><button onclick="addS()">Tambah Manual</button></div>
  <div class="r"><input placeholder="Cari siswa/NIS/NISN" value="${esc(S.q)}" oninput="S.q=this.value;rt()"><select id="kl" onchange="S.kl=this.value;rt()"><option value="">Semua Kelas</option>${[...new Set(DB.students.map(s=>s.kelas))].sort().map(k=>`<option ${S.kl==k?"selected":""}>${esc(k)}</option>`).join("")}</select>
@@ -172,8 +172,8 @@ function abs(){T(`<div class="c"><div class="g4">${ORGS.map((o,i)=>`<button clas
 function absP(){if(!S.org)return $("#ap").innerHTML='<p style="color:var(--mu)">Pilih organisasi untuk mulai absen.</p>';
  $("#ap").innerHTML=`<div class="c"><h3>${S.org} — ${today()}</h3><div class="r"><input id="mn" placeholder="NIS / NISN" onkeydown="event.key=='Enter'&&mk(this.value)"><button onclick="mk($('#mn').value)">Absen</button><button class="g" onclick="scan()">Scan Kartu QR</button><button class="g" onclick="stopCam();$('#vid').hidden=true">Tutup Kamera</button></div>
  <video id="vid" hidden playsinline muted style="transform:none"></video><canvas id="cv" hidden></canvas><div id="st"></div><div id="lst"></div></div>`;lst()}
-function lst(){const l=inR("harian",today()).filter(a=>a.org==S.org);$("#lst").innerHTML=`<h3>Hadir hari ini (${l.length})</h3>`+tbl(["Jam","NIS","Nama","Kelas"],l.slice().reverse().map(a=>[fmt(a.ts).slice(11),a.nis,a.nama,a.kelas]))}
-async function mk(id){id=String(id).trim();if(!id)return;try{const r=await A("mark",{id,org:S.org});DB.att.push(r.att);say("✓ "+esc(r.att.nama)+" ("+esc(r.att.kelas)+") hadir di "+S.org,"ok");const m=$("#mn");if(m){m.value="";m.focus()}lst()}catch(e){say(esc(e.message),"er")}}
+function lst(){const l=inR("harian",today()).filter(a=>a.org==S.org);$("#lst").innerHTML=`<h3>Hadir hari ini (${l.length})</h3>`+tbl(["Jam","NIS","Nama","Kelas","Keterangan"],l.slice().reverse().map(a=>[fmt(a.ts).slice(11),a.nis,a.nama,a.kelas,a.ket||"-"]))}
+async function mk(id){id=String(id).trim();if(!id)return;try{const p=await new Promise(r=>navigator.geolocation.getCurrentPosition(x=>r(x.coords),()=>r({}),{enableHighAccuracy:true,timeout:10000,maximumAge:60000}));const r=await A("mark",{id,org:S.org,lat:p.latitude,lng:p.longitude});DB.att.push(r.att);say("✓ "+esc(r.att.nama)+" ("+esc(r.att.kelas)+") hadir di "+S.org,"ok");const m=$("#mn");if(m){m.value="";m.focus()}lst()}catch(e){say(esc(e.message),"er")}}
 let lastQ="",lastT=0;
 function setLm(m){S.lm=m;S.msg="";render()}
 async function scan(){const v=$("#vid");try{stopCam();S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});v.srcObject=S.stream;v.hidden=false;await v.play();tick()}catch(e){say("Kamera tidak bisa diakses. Izinkan akses kamera.","er")}}
@@ -183,14 +183,14 @@ const PER=["harian","mingguan","bulanan","semester","tahunan"];
 const ctl=(f,pdf)=>`<div class="r"><select id="pr" onchange="${f}()">${PER.map(p=>`<option value="${p}">${p[0].toUpperCase()+p.slice(1)}</option>`).join("")}</select><input type="date" id="dt" value="${today()}" onchange="${f}()"><button onclick="${pdf}()">Cetak PDF</button></div>`;
 const cur=()=>({p:$("#pr").value,d:$("#dt").value}),lbl=()=>{const{p,d}=cur(),[a,b]=range(p,d);return`Rekap ${p} (${ymd(a)} s/d ${ymd(b-864e5)})`};
 function rekap(){T(`<div class="c">${ctl("rk","rkPdf")}<div id="rk"></div></div>`);rk()}
-function rk(){const l=inR(cur().p,cur().d);$("#rk").innerHTML=`<p>${lbl()} — ${l.length} data</p>`+tbl(["No","Tanggal","NIS","Nama","Kelas","Ekskul","Waktu"],l.map((a,i)=>[i+1,ymd(a.ts),a.nis,a.nama,a.kelas,a.org,fmt(a.ts).slice(11)]))}
+function rk(){const l=inR(cur().p,cur().d);$("#rk").innerHTML=`<p>${lbl()} — ${l.length} data</p>`+tbl(["No","Tanggal","NIS","Nama","Kelas","Ekskul","Waktu","Keterangan"],l.map((a,i)=>[i+1,ymd(a.ts),a.nis,a.nama,a.kelas,a.org,fmt(a.ts).slice(11),a.ket||"-"]))}
 function pdfBase(title){const D=new jspdf.jsPDF(),s=DB.set;let y=14;
  if(s.logo){try{D.addImage(s.logo,s.logo.includes("png")?"PNG":"JPEG",14,8,20,20)}catch(e){}}
  D.setFontSize(14);D.text(s.sekolah,s.logo?38:14,16);D.setFontSize(11);D.text(title,s.logo?38:14,23);D.line(14,31,196,31);return D}
 function sign(D,y){const s=DB.set;if(y>240){D.addPage();y=20}D.setFontSize(10);
  D.text("Mengetahui,",20,y);D.text("Kepala Sekolah",20,y+5);D.text(s.kepsek||"................",20,y+30);D.text("NIP. "+(s.nipKepsek||"...."),20,y+35);
  D.text("Pembina",130,y+5);D.text(s.pembina||"................",130,y+30);D.text("NIP. "+(s.nipPembina||"...."),130,y+35)}
-function rkPdf(){const l=inR(cur().p,cur().d),D=pdfBase(lbl());D.autoTable({startY:35,head:[["No","Tanggal","NIS","Nama","Kelas","Ekskul","Waktu"]],body:l.map((a,i)=>[i+1,ymd(a.ts),a.nis,a.nama,a.kelas,a.org,fmt(a.ts).slice(11)]),styles:{fontSize:8}});
+function rkPdf(){const l=inR(cur().p,cur().d),D=pdfBase(lbl());D.autoTable({startY:35,head:[["No","Tanggal","NIS","Nama","Kelas","Ekskul","Waktu","Keterangan"]],body:l.map((a,i)=>[i+1,ymd(a.ts),a.nis,a.nama,a.kelas,a.org,fmt(a.ts).slice(11),a.ket||"-"]),styles:{fontSize:8}});
  sign(D,D.lastAutoTable.finalY+14);D.save("rekap-absen.pdf")}
 function graf(){T(`<div class="c">${ctl("gr","grPdf")}<canvas id="ch" width="900" height="420" style="width:100%;border-radius:8px;background:#fff"></canvas></div>`);gr()}
 function gr(){const l=inR(cur().p,cur().d),v=ORGS.map(o=>l.filter(a=>a.org==o).length),c=$("#ch"),x=c.getContext("2d"),W=c.width,H=c.height;
