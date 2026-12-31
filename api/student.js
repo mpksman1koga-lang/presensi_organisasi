@@ -12,6 +12,10 @@ const dist=(a,b,c,d)=>{const R=6371000,r=x=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**
 const corr=(a,b)=>{let s=0,x=0,y=0;for(let i=0;i<a.length;i++){s+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i]}return s/Math.sqrt(x*y||1)};
 const vecOk=v=>Array.isArray(v)&&v.length===576&&v.every(Number.isFinite)&&Math.sqrt(v.reduce((p,q)=>p+q*q,0)/v.length)>=15;
 
+const BATAS=100; // meter dari titik lokasi
+let kolom;
+const siapkanKolom=()=>kolom??=sql`ALTER TABLE att ADD COLUMN IF NOT EXISTS ket text`;
+
 export default wrap(async(b,req,res)=>{
  const st=await getSet();
  if(b.action==="info"){
@@ -30,6 +34,5 @@ export default wrap(async(b,req,res)=>{
  if(!ORGS.includes(org))fail("Organisasi tidak valid");
  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)fail("Lokasi tidak valid");
  if(!Number(st.lat)&&!Number(st.lng))fail("Titik lokasi sekolah belum diatur admin.",409);
- const d=dist(lat,lng,Number(st.lat),Number(st.lng)),rad=Number(st.rad)||120;
- if(d>rad)fail(`Absen ditolak: Anda ${Math.round(d)} m dari sekolah (batas ${rad} m). Absen hanya bisa di area sekolah.`,403);
- if(!vecOk(vec))fail("Data wajah ti
+ const ket=dist(lat,lng,Number(st.lat),Number(st.lng))<=BATAS?"Dalam Sekolah":"Luar Sekolah";
+ aw
