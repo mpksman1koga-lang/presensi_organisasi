@@ -50,6 +50,6 @@ export default wrap(async(b,req,res)=>{
   else{const c=corr(vec,face);if(c<.55)fail(`Wajah tidak cocok (${Math.round(c*100)}%). Absen ditolak.`,403)}
   await tx`INSERT INTO att(nis,nama,kelas,org,ts,ket) VALUES(${s.nis},${s.nama},${s.kelas},${org},${Date.now()},${ket})`;
   return note;
- });
+  });
  res.json({msg:`Absen ${org} berhasil (${ket}).`+note});
 });
