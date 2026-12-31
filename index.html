@@ -55,7 +55,7 @@ const KEY="absen_ekskul_v1";
 let DB={students:[],att:[],set:{sekolah:"Absen Ekstrakurikuler",kepsek:"",nipKepsek:"",pembina:"",nipPembina:"",logo:"",lat:0,lng:0,rad:120}};
 let USER="",PASS="";
 const API_BASE=location.hostname.endsWith("github.io")?"https://absen-intra-ekstra.vercel.app":"";
-const api=async(u,b,h={})=>{let r;try{r=await fetch(API_BASE+u,{method:"POST",headers:{"content-type":"application/json",...h},body:JSON.stringify(b)})}catch(e){throw new Error("Tidak bisa terhubung ke server. Periksa internet atau alamat server.")}
+const api=async(u,b,h={})=>{let r;try{r=await fetch(API_BASE+u,{method:"POST",headers:{"content-type":"application/json",...h},body:JSON.stringify(b),signal:AbortSignal.timeout(30000)})}catch(e){throw new Error(e.name=="TimeoutError"?"Server tidak menjawab dalam 30 detik. Buka /api/ping.":"Tidak bisa terhubung ke server. Periksa internet atau alamat server.")}
  const j=await r.json().catch(()=>null);if(!j)throw new Error(r.status==404?"Server database tidak ditemukan (404). Pastikan folder api ikut di-deploy di Vercel.":"Server error (kode "+r.status+"). Buka /api/ping untuk cek database, atau lihat Logs di Vercel.");if(!r.ok)throw new Error(j.error||"Terjadi kesalahan");return j};
 const A=(action,d={})=>api("/api/admin",{action,...d},{"x-admin-user":USER,"x-admin-pass":PASS});
 const save=()=>A("saveStudents",{students:DB.students.map(({nis,nisn,nama,kelas})=>({nis,nisn,nama,kelas}))}).catch(e=>alert(e.message));
@@ -89,7 +89,7 @@ function render(){
  if(S.v=="student")return studentV();
  adminV()}
 async function loginS(){try{S.me=await api("/api/student",{action:"login",id:$("#nis").value.trim()});S.org=null;go("student")}catch(e){S.msg='<div class="msg er">'+esc(e.message)+'</div>';render()}}
-async function loginA(){USER=$("#u").value;PASS=$("#p").value;try{await ld();go("admin","dash")}catch(e){PASS="";S.msg='<div class="msg er">'+esc(e.message)+'</div>';render()}}
+async function loginA(){USER=$("#u").value;PASS=$("#p").value;const t=$(".login .c>button");if(t){t.disabled=true;t.textContent="Memeriksa..."}try{await ld();go("admin","dash")}catch(e){PASS="";S.msg='<div class="msg er">'+esc(e.message)+'</div>';render()}}
 function studentV(){const s=S.me;
  app.innerHTML=`<div class="bar"><h2>Halo, ${esc(s.nama)} (${esc(s.kelas)})</h2><button onclick="S.me=null;go('home')">Keluar</button></div>
  <div class="c"><h3>Absen Ekstrakurikuler</h3>${S.org?`<p>Organisasi: <b>${S.org}</b> <button class="g" onclick="stopCam();S.org=null;S.msg='';render()">Ganti</button></p>
