@@ -40,6 +40,22 @@ video{width:100%;max-width:340px;border-radius:16px;background:#000;transform:sc
 .card{display:inline-block;width:240px;border:1px solid #000;border-radius:8px;padding:8px;margin:6px;text-align:center;color:#000;background:#fff;vertical-align:top}
 #print{display:none}
 @media print{body>*:not(#print){display:none!important}#print{display:block}}
+/* Tema Aurora + Organic Mesh */
+:root{--bg:#eef4fb;--card:#ffffffc7;--cont:#e3ecf8;--tx:#10182b;--mu:#46516a;--pr:#4b3fc4;--on:#fff;--sec:#d9f5ee;--onsec:#0b3b36;--ln:#b9c4da;--m1:#5eead4;--m2:#a78bfa;--m3:#f9a8d4;--m4:#7dd3fc}
+@media(prefers-color-scheme:dark){:root{--bg:#070b1a;--card:#121a33bf;--cont:#1b2444;--tx:#eaf0ff;--mu:#b4bedb;--pr:#8ff0d6;--on:#06231d;--sec:#2a2660;--onsec:#e4e0ff;--ln:#313c66;--m1:#0f9f86;--m2:#5b3fd1;--m3:#a92f7a;--m4:#1668a8}}
+html{background:var(--bg)}body{background:transparent;min-height:100vh}
+body::before,body::after{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:none}
+body::before{background:radial-gradient(38% 30% at 22% 24%,var(--m1),transparent 70%),radial-gradient(34% 36% at 80% 20%,var(--m2),transparent 70%),radial-gradient(40% 32% at 72% 80%,var(--m3),transparent 70%),radial-gradient(36% 38% at 20% 78%,var(--m4),transparent 70%);opacity:.75;animation:mesh 22s ease-in-out infinite alternate}
+body::after{background:linear-gradient(105deg,transparent 30%,var(--m1) 42%,transparent 50%,var(--m2) 62%,transparent 72%);filter:blur(60px);opacity:.35;animation:mesh 30s ease-in-out infinite alternate-reverse}
+@keyframes mesh{to{transform:translate(5vmax,-4vmax) rotate(9deg) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+.c,.st{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid #ffffff33;border-radius:28px 14px}
+.bar{background:linear-gradient(110deg,#0f766e,#4f46e5,#9d2f86);color:#fff;border-radius:28px 12px}.bar button{color:#fff}
+.logo{border-radius:58% 42% 45% 55%/48% 55% 45% 52%;background:linear-gradient(135deg,var(--m1),var(--m2),var(--m3))}
+.org{border-radius:22px 10px}video{border-radius:42% 42% 36% 36%/32% 32% 26% 26%}
+button:disabled{opacity:.5;cursor:not-allowed}
+.jd{margin:12px 0;font-size:13px}.jd td{padding:4px 8px}.jd .now{font-weight:700;color:var(--pr)}
+@media print{body::before,body::after{display:none}}
 </style></head><body>
 <div class="w" id="app"></div><div id="print"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -90,13 +106,22 @@ function render(){
  adminV()}
 async function loginS(){try{S.me=await api("/api/student",{action:"login",id:$("#nis").value.trim()});S.org=null;go("student")}catch(e){S.msg='<div class="msg er">'+esc(e.message)+'</div>';render()}}
 async function loginA(){USER=$("#u").value;PASS=$("#p").value;const t=$(".login .c>button");if(t){t.disabled=true;t.textContent="Memeriksa..."}try{await ld();go("admin","dash")}catch(e){PASS="";S.msg='<div class="msg er">'+esc(e.message)+'</div>';render()}}
+// Jadwal absen (WIB). 0=Minggu ... 6=Sabtu
+const JADWAL={1:["16:00","17:00"],2:["16:00","17:00"],3:["13:30","17:00"],4:["16:00","17:00"],5:["13:30","17:00"],6:["08:00","11:00"]};
+const HARI=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+function wib(){const d=new Date(Date.now()+7*36e5);return{h:d.getUTCDay(),t:d.toISOString().slice(11,16)}}
+function buka(){const{h,t}=wib(),j=JADWAL[h];return!!j&&t>=j[0]&&t<=j[1]}
+function statusJadwal(){const{h,t}=wib(),j=JADWAL[h];if(buka())return`Absen dibuka sampai ${j[1]} WIB.`;return j?(t<j[0]?`Absen hari ini dibuka pukul ${j[0]} WIB.`:"Absen hari ini sudah ditutup."):"Hari Minggu tidak ada absen."}
+const jadwalV=()=>`<table class="jd">${Object.entries(JADWAL).map(([h,j])=>`<tr class="${wib().h==h?"now":""}"><td>${HARI[h]}</td><td>${j[0]} – ${j[1]} WIB</td></tr>`).join("")}</table>`;
+function cekJam(){const b=$("#babs"),k=$("#kj");if(b)b.disabled=!buka();if(k)k.textContent=statusJadwal()}
+setInterval(cekJam,15000);
 function studentV(){const s=S.me;
  app.innerHTML=`<div class="bar"><h2>Halo, ${esc(s.nama)} (${esc(s.kelas)})</h2><button onclick="S.me=null;go('home')">Keluar</button></div>
  <div class="c"><h3>Absen Ekstrakurikuler</h3>${S.org?`<p>Organisasi: <b>${S.org}</b> <button class="g" onclick="stopCam();S.org=null;S.msg='';render()">Ganti</button></p>
  <video id="vid" autoplay playsinline muted></video><canvas id="cv" width="96" height="96" hidden></canvas>
- <div class="r" style="margin-top:10px"><button onclick="absen()">Absen dengan Wajah</button></div>
- <p style="color:var(--mu);font-size:13px">${s.face?"Wajah akan dicocokkan dengan data wajah Anda.":"Absen pertama: wajah Anda didaftarkan sebagai data acuan."}</p><div id="st">${S.msg}</div>`
- :`<p>Pilih organisasi, lalu absen dengan wajah Anda:</p><div class="g4">${ORGS.map(o=>`<button class="org" onclick="pick('${o}')">${o}</button>`).join("")}</div>`}</div>`;
+ <div class="r" style="margin-top:10px"><button id="babs" onclick="absen()" ${buka()?"":"disabled"}>Absen dengan Wajah</button></div>
+ <p style="color:var(--mu);font-size:13px">${s.face?"Wajah akan dicocokkan dengan data wajah Anda.":"Absen pertama: wajah Anda didaftarkan sebagai data acuan."}</p><p id="kj" role="status">${statusJadwal()}</p><div id="st">${S.msg}</div>`
+ :`<p>Pilih organisasi, lalu absen dengan wajah Anda:</p><div class="g4">${ORGS.map(o=>`<button class="org" onclick="pick('${o}')">${o}</button>`).join("")}</div>`}${jadwalV()}</div>`;
  if(S.org)startCam()}
 function pick(o){S.org=o;S.msg="";render()}
 async function startCam(){try{S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});$("#vid").srcObject=S.stream}catch(e){$("#st").innerHTML='<div class="msg er">Kamera tidak bisa diakses. Izinkan akses kamera.</div>'}}
@@ -107,12 +132,14 @@ function vec(){const v=$("#vid"),c=$("#cv"),x=c.getContext("2d",{willReadFrequen
  for(let i=0;i<d.length;i+=4)a.push(.3*d[i]+.59*d[i+1]+.11*d[i+2]);const m=a.reduce((p,q)=>p+q)/a.length;return a.map(q=>q-m)}
 const corr=(a,b)=>{let s=0,x=0,y=0;for(let i=0;i<a.length;i++){s+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i]}return s/Math.sqrt(x*y||1)};
 async function absen(){const s=S.me,v=$("#vid");
+ if(!buka())return say(statusJadwal(),"er");
  if(!v.videoWidth)return say("Kamera belum siap.","er");
  say("Memeriksa lokasi...","ok");
  let pos;try{pos=await new Promise((r,j)=>navigator.geolocation.getCurrentPosition(r,j,{enableHighAccuracy:true,timeout:15000}))}catch(e){return say("Lokasi tidak bisa dibaca. Aktifkan GPS dan izinkan lokasi.","er")}
  say("Memeriksa wajah...","ok");
  if("FaceDetector"in window){try{const f=await new FaceDetector().detect(v);if(!f.length)return say("Wajah tidak terdeteksi. Absen ditolak.","er")}catch(e){}}
  const cur=vec();if(Math.sqrt(cur.reduce((p,q)=>p+q*q,0)/cur.length)<15)return say("Bukan wajah (gambar terlalu polos/gelap). Absen ditolak.","er");
+ if(!buka())return say(statusJadwal(),"er");
  try{const r=await api("/api/student",{action:"absen",id:s.nis,org:S.org,lat:pos.coords.latitude,lng:pos.coords.longitude,vec:cur.map(x=>Math.round(x*10)/10)});s.face=true;say("✓ "+esc(r.msg),"ok")}catch(e){say(esc(e.message),"er")}}
 const TABS=[["dash","Dashboard"],["siswa","Data Siswa"],["abs","Absen Ekstrakurikuler"],["rekap","Rekap Absen"],["graf","Grafik"],["set","Pengaturan"]];
 function adminV(){stopCam();app.innerHTML=`<div class="bar"><h2>Admin — ${esc(DB.set.sekolah)}</h2><button onclick="go('home')">Keluar</button></div>
